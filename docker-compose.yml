@@ -1,34 +1,44 @@
 services:
   postgres:
-    image: postgres
+    image: postgres:17
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_USER: ${DB_USERNAME:?defina DB_USERNAME no arquivo .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
       POSTGRES_DB: product-reviews-db
     ports:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   mongodb:
-    image: mongo
+    image: mongo:8
     ports:
       - 27017:27017
     volumes:
       - mongo:/data
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     environment:
-      - MONGO_INITDB_ROOT_USERNAME=admin
-      - MONGO_INITDB_ROOT_PASSWORD=admin
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_USERNAME:?defina MONGO_USERNAME no arquivo .env}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_PASSWORD:?defina MONGO_PASSWORD no arquivo .env}
 
   mongo-express:
-    image: mongo-express
+    image: mongo-express:1
     container_name: mongo_express
     restart: always
     ports:
       - 8081:8081
     environment:
-      - ME_CONFIG_MONGODB_ADMINUSERNAME=admin
-      - ME_CONFIG_MONGODB_ADMINPASSWORD=admin
+      - ME_CONFIG_MONGODB_ADMINUSERNAME=${MONGO_USERNAME:?defina MONGO_USERNAME no arquivo .env}
+      - ME_CONFIG_MONGODB_ADMINPASSWORD=${MONGO_PASSWORD:?defina MONGO_PASSWORD no arquivo .env}
       - ME_CONFIG_MONGODB_SERVER=mongodb
 
   product-reviews:
@@ -37,17 +47,20 @@ services:
       - 8080:8080
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/product-reviews-db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:?defina DB_USERNAME no arquivo .env}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD no arquivo .env}
       SPRING_DATA_MONGODB_HOST: mongodb
-      SPRING_DATA_MONGODB_USERNAME: admin
-      SPRING_DATA_MONGODB_PASSWORD: admin
+      SPRING_DATA_MONGODB_USERNAME: ${MONGO_USERNAME:?defina MONGO_USERNAME no arquivo .env}
+      SPRING_DATA_MONGODB_PASSWORD: ${MONGO_PASSWORD:?defina MONGO_PASSWORD no arquivo .env}
+      API_PRODUCTREVIEWS_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?defina AUTH_TOKEN_SECRET no arquivo .env}
       CLOUDINARY_CLOUD-NAME: ${CLOUDINARY_NAME}
       CLOUDINARY_API-KEY: ${CLOUDINARY_KEY}
       CLOUDINARY_API-SECRET: ${CLOUDINARY_SECRET}
     depends_on:
-      - postgres
-      - mongodb
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
 
 volumes:
   postgres-data:
