@@ -17,4 +17,8 @@ public record ProductGetResponseDTO(
         LocalDateTime updatedAt,
         List<ReviewResponseDTO> reviews
 ) {
+
+    public ProductGetResponseDTO {
+        reviews = List.copyOf(reviews);
+    }
 }
